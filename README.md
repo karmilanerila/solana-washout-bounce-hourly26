@@ -7,8 +7,10 @@
 Deterministic hourly Solana paper-trading bot for the bars-replay/v1
 sprint. It stays in cash until a symbol washes out at least 3.5% over
 24 hours and confirms a bounce, then rides the mean reversion with a
-+4% take-profit, -6% stop, and 48-bar time stop. A late-window momentum
-fallback keeps the minimum-trade guardrail satisfied on quiet tapes.
++4% take-profit, -6% stop, and 48-bar time stop. A late-window momentum fallback plus minimum-trade insurance
+checkpoints at scored bars 48/58/64 (small round trips whenever fewer
+than 8 fills are projected) keep the minimum-trade guardrail satisfied
+on quiet tapes.
 No real funds; paper sprint only.
 
 Entry for make.fun bounty:
