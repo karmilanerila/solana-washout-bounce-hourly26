@@ -11,7 +11,9 @@ sprint. It stays in cash until a symbol washes out at least 3.5% over
 checkpoints at scored bars 48/58/64 (small round trips whenever fewer
 than 8 fills are projected) keep the minimum-trade guardrail satisfied
 on quiet tapes.
-No real funds; paper sprint only.
+Insurance positions exit at +1.5% / -2.5% / 4 bars, so the guardrail
+is cleared without disturbing the washout core. No real funds;
+paper sprint only.
 
 Entry for make.fun bounty:
 https://make.fun/bounty/u-anhtan7d123-hourly-solana-trading-bb48c7e2
