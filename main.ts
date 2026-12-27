@@ -136,7 +136,7 @@ function decide(batch: Batch): Order[] {
   }
 
   // Minimum-trade insurance (finisher-verified, deterministic): at
-  // fixed checkpoints,
+  // fixed checkpoints (scored bars 48/58/64, half size),
   // if fewer than 8 fills
   // are projected for the window, open half-size round trips in the
   // strongest 6h-momentum symbols (rotating out the flattest position
