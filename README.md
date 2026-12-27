@@ -14,6 +14,8 @@ on quiet tapes.
 Insurance positions exit at +1.5% / -2.5% / 4 bars, so the guardrail
 is cleared without disturbing the washout core. No real funds;
 paper sprint only. Deterministic: identical bars, identical orders.
+Checkpoint bars are scored bars 48, 58 and 64 of the window.
+Half-size insurance keeps core sizing untouched.
 
 Entry for make.fun bounty:
 https://make.fun/bounty/u-anhtan7d123-hourly-solana-trading-bb48c7e2
