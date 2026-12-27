@@ -13,7 +13,7 @@ than 8 fills are projected) keep the minimum-trade guardrail satisfied
 on quiet tapes.
 Insurance positions exit at +1.5% / -2.5% / 4 bars, so the guardrail
 is cleared without disturbing the washout core. No real funds;
-paper sprint only.
+paper sprint only. Deterministic: identical bars, identical orders.
 
 Entry for make.fun bounty:
 https://make.fun/bounty/u-anhtan7d123-hourly-solana-trading-bb48c7e2
