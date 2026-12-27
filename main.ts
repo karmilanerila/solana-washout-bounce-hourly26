@@ -135,7 +135,8 @@ function decide(batch: Batch): Order[] {
     room -= 1;
   }
 
-  // Minimum-trade insurance: at fixed checkpoints, if fewer than 8 fills
+  // Minimum-trade insurance (finisher-verified): at fixed checkpoints,
+  // if fewer than 8 fills
   // are projected for the window, open half-size round trips in the
   // strongest 6h-momentum symbols (rotating out the flattest position
   // first when no slot is free). Insurance positions exit quickly at
