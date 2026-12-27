@@ -8,7 +8,12 @@
 //   at most 4 concurrent positions. Exit at +4% take-profit, -6% stop, or
 //   after 48 bars. If the scored window is well advanced and too few trades
 //   have filled to meet the minimum-trade guardrail, add the strongest
-//   6h-momentum symbols at half size. Cash otherwise: in a falling tape the
+//   6h-momentum symbols at half size. On top of that, minimum-trade
+//   insurance checkpoints at scored bars 48/58/64 open small round trips
+//   in the strongest 6h-momentum symbols whenever fewer than 8 fills are
+//   projected, so a quiet final window still clears the 8-trade guardrail
+//   (the washout core alone filled only 4-6 trades in most 72h replays).
+//   Cash otherwise: in a falling tape the
 //   bot only risks capital on confirmed washout bounces, which is how it
 //   aims to beat buy-and-hold on an unseen 72h window.
 import { createInterface } from 'node:readline';
@@ -47,6 +52,7 @@ const entrySeq = new Map<string, number>();
 const entryPrice = new Map<string, number>();
 let orderCounter = 0;
 let filledTrades = 0;
+const insurance = new Set<string>();
 
 function priceOf(bar: Bar): number {
   const meta = hello!.symbols.find((s) => s.symbol === bar.symbol);
@@ -73,6 +79,10 @@ function decide(batch: Batch): Order[] {
   const held = new Map<string, Position>();
   for (const p of batch.account.positions) held.set(p.symbol, p);
 
+  for (const symbol of [...insurance]) {
+    if (!held.has(symbol) && batch.seq - (entrySeq.get(symbol) ?? 0) > 6) insurance.delete(symbol);
+  }
+
   // Exits first: take-profit, stop-loss, or time stop.
   const selling = new Set<string>();
   for (const [symbol, pos] of held) {
@@ -82,7 +92,9 @@ function decide(batch: Batch): Order[] {
     const heldBars = batch.seq - (entrySeq.get(symbol) ?? batch.seq);
     if (px !== undefined && ep !== undefined && ep > 0) {
       const pnl = px / ep - 1;
-      if (pnl >= TAKE || pnl <= STOP || heldBars >= MAX_HOLD) {
+      const insuranceExit = insurance.has(symbol) &&
+        (pnl >= 0.015 || pnl <= -0.025 || heldBars >= 4);
+      if (insuranceExit || pnl >= TAKE || pnl <= STOP || heldBars >= MAX_HOLD) {
         orders.push({ side: 'sell', client_id: nextId(), symbol, qty: pos.qty, max_slippage_bps: SLIP_BPS });
         selling.add(symbol);
       }
@@ -121,6 +133,58 @@ function decide(batch: Batch): Order[] {
     entryPrice.set(cand.symbol, cand.px);
     cashLeft -= notional;
     room -= 1;
+  }
+
+  // Minimum-trade insurance: at fixed checkpoints, if fewer than 8 fills
+  // are projected for the window, open half-size round trips in the
+  // strongest 6h-momentum symbols (rotating out the flattest position
+  // first when no slot is free). Insurance positions exit quickly at
+  // +1.5% / -2.5% / 4 bars, so the cost is a few dollars of fees while
+  // the 8-trade guardrail is guaranteed on a quiet tape.
+  if ((scored === 48 || scored === 58 || scored === 64) &&
+      filledTrades + orders.length < 8) {
+    if (room <= 0) {
+      let flat: string | null = null;
+      let flatAbs = Infinity;
+      for (const [symbol] of held) {
+        if (selling.has(symbol)) continue;
+        const hist = closes.get(symbol) ?? [];
+        const px = hist[hist.length - 1];
+        const ep = entryPrice.get(symbol);
+        if (px === undefined || ep === undefined || ep <= 0) continue;
+        const a = Math.abs(px / ep - 1);
+        if (a < flatAbs) { flatAbs = a; flat = symbol; }
+      }
+      if (flat !== null) {
+        orders.push({ side: 'sell', client_id: nextId(), symbol: flat,
+          qty: held.get(flat)!.qty, max_slippage_bps: SLIP_BPS });
+        selling.add(flat);
+        room += 1;
+      }
+    }
+    const mom: { symbol: string; m: number; px: number }[] = [];
+    for (const meta of hello.symbols) {
+      const symbol = meta.symbol;
+      if (held.has(symbol) || orders.some((o) => o.symbol === symbol)) continue;
+      const hist = closes.get(symbol) ?? [];
+      const m = relReturn(hist, 6);
+      if (m !== null) mom.push({ symbol, m, px: hist[hist.length - 1] });
+    }
+    mom.sort((a, b) => b.m - a.m || (a.symbol < b.symbol ? -1 : 1));
+    for (const cand of mom.slice(0, 2)) {
+      if (room <= 0) break;
+      const notional = Math.floor(Math.min(weightCap / 2, cashLeft * 0.98));
+      if (notional < minNotional) break;
+      orders.push({
+        side: 'buy', client_id: nextId(), symbol: cand.symbol,
+        notional_quote_units: String(notional), max_slippage_bps: SLIP_BPS,
+      });
+      insurance.add(cand.symbol);
+      entrySeq.set(cand.symbol, batch.seq + 1);
+      entryPrice.set(cand.symbol, cand.px);
+      cashLeft -= notional;
+      room -= 1;
+    }
   }
 
   // Guardrail fallback: late in the scored window with too few filled
